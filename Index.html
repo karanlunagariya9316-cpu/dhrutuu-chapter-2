@@ -257,7 +257,7 @@
     <div class="polaroid-wrapper">
         <div class="bow">🎀</div>
         <div class="polaroid">
-            <img src="IMG-20260401-WA0014.jpg" alt="Dhruti">
+            <img src="IMG-20260401-WA0021.jpg" alt="Dhruti">
         </div>
         <div class="teddy">🧸</div>
     </div>
@@ -293,7 +293,6 @@
         let isSuccess = false; 
         const correctPasscode = "2704"; 
 
-        // ✨ 1. UPDATED: Falling Flowers Logic (વધારે ફૂલો અને આખી સ્ક્રીનમાં) ✨
         const flowerContainer = document.getElementById("flower-container");
         const flowerEmojis = ['🌸', '💮', '🌼', '🏵️'];
         const totalFlowers = 35;
@@ -321,7 +320,6 @@
             flowerContainer.appendChild(flower);
         }
 
-        // 💋 ૨. બટન ક્લિક કરવા પર નાનો બ્લાસ્ટ
         function triggerMiniBlast(event) {
             if(!event) return;
             let rect = event.target.getBoundingClientRect();
@@ -345,7 +343,6 @@
             }
         }
 
-        // 🎉 ૩. સાચો પાસવર્ડ નાખવા પર આખી સ્ક્રીનમાં મેગા બ્લાસ્ટ
         function triggerMegaBlast() {
             const emojis = ['💋', '🎀', '💗', '💝', '💕', '✨'];
             let blastsCount = 0;
@@ -382,8 +379,6 @@
                 }
             }, 300); 
         }
-
-        // ----------------- કીપેડ લોજિક ----------------- //
 
         function pressKey(num, event) {
             if(isSuccess) return; 
