@@ -46,7 +46,7 @@ jobs:
           fi
 
           if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || yes | "$SDK_MANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null || true
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
             yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
           fi
 
@@ -121,7 +121,7 @@ jobs:
 
           cat << 'EOF' > android-app/app/src/main/res/values/strings.xml
           <resources>
-            <string name="app_name">Dhrutuu's Birthday</string>
+            <string name="app_name">Dhrutuu Chapter 2</string>
           </resources>
           EOF
 
