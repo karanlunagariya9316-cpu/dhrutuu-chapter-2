@@ -46,7 +46,7 @@ jobs:
           fi
 
           if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null || true
+            yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || yes | "$SDK_MANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null || true
             yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
           fi
 
@@ -55,6 +55,12 @@ jobs:
           mkdir -p android-app/app/src/main/java/com/dhrutuu/chapter2
           mkdir -p android-app/app/src/main/res/layout
           mkdir -p android-app/app/src/main/res/values
+
+          cat << 'EOF' > android-app/gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          EOF
 
           cat << 'EOF' > android-app/local.properties
           sdk.dir=/usr/local/lib/android/sdk
