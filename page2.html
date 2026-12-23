@@ -63,12 +63,12 @@
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.2);
       font-size: 12px;
-      letter-spacing: 0.6px;
+      letter-spacing: 0.5px;
       margin-bottom: 12px;
     }
 
     h1 {
-      margin: 0 0 10px;
+      margin: 0 0 12px;
       font-family: 'Fredoka One', cursive, sans-serif;
       font-size: 30px;
       font-weight: 400;
@@ -77,9 +77,10 @@
 
     .wish-msg {
       margin: 0;
-      font-size: 15px;
+      font-size: 13.5px;
       line-height: 1.75;
-      color: rgba(255, 255, 255, 0.94);
+      color: rgba(255, 255, 255, 0.95);
+      letter-spacing: 0.2px;
     }
 
     .wait-btn {
@@ -111,15 +112,6 @@
       padding: 22px 20px;
       box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
       animation: fadeUp 0.45s ease forwards;
-    }
-
-    .hidden-title {
-      font-size: 13px;
-      text-transform: uppercase;
-      letter-spacing: 1.2px;
-      color: #ffc2d4;
-      margin-bottom: 8px;
-      font-weight: 600;
     }
 
     .hidden-msg {
@@ -159,141 +151,12 @@
 
   <main class="stage">
     <section class="wish-card">
-      <div class="tag">27 April • Special Day</div>
+      <div class="tag">27 April your special day</div>
       <h1>Happy Birthday, Dhrutuu 🎂</h1>
       <p class="wish-msg">
-        Just a simple little wish to start your day.<br>
-        May every single moment bring a smile to your face. ✨
+        WISHING YOU A VERY HAPPY BIRTHDAY ❤️ MAY YOUR LIFE BE FULL OF LOVE AND PEACE. MAY EACH DAY BRING SOMETHING BEAUTIFUL.🎀 STAY STRONG, STAY KIND, STAY HAPPY. BEST WISHES FOR THE YEAR AHEAD🎉
       </p>
     </section>
 
-    <button class="wait-btn" id="waitBtn" onclick="startReveal()">
-      Click Here
-    </button>
-
-    <section class="hidden-box" id="hiddenBox">
-      <div class="hidden-title">Secret Message</div>
-      <p class="hidden-msg" id="hiddenMsg">
-        Wait… did you really think it ends here? 😉<br>
-        Something way bigger and cuter is unlocking for you…
-      </p>
-      <div class="countdown-pill" id="countdownPill">Opening in 5s...</div>
-    </section>
-  </main>
-
-  <script>
-    const NEXT_PAGE = "download.html";
-    const song = document.getElementById("bdaySong");
-    let countdownStarted = false;
-    let isLeaving = false;
-
-    // Soft falling petals
-    const petalsWrap = document.getElementById("petals");
-    const icons = ["🌸", "💗", "✨", "🎀"];
-    for (let i = 0; i < 18; i++) {
-      const el = document.createElement("div");
-      el.className = "petal";
-      el.textContent = icons[i % icons.length];
-      el.style.left = (Math.random() * 96) + "vw";
-      el.style.setProperty("--dur", (7 + Math.random() * 6) + "s");
-      el.style.setProperty("--delay", (Math.random() * 5) + "s");
-      petalsWrap.appendChild(el);
-    }
-
-    // Repeat fallback in case a browser ignores loop
-    song.addEventListener("ended", () => {
-      if (document.hidden || isLeaving) return;
-      song.currentTime = 0;
-      song.play().catch(() => {});
-    });
-
-    function playSmoothAudio() {
-      if (document.hidden || isLeaving) return;
-      song.loop = true;
-      song.volume = 0;
-      song.play().then(() => {
-        let v = 0;
-        const fade = setInterval(() => {
-          if (document.hidden || isLeaving) {
-            clearInterval(fade);
-            return;
-          }
-          if (v < 0.9) {
-            v = Math.min(1, v + 0.1);
-            song.volume = v;
-          } else {
-            clearInterval(fade);
-          }
-        }, 140);
-      }).catch(() => {});
-    }
-
-    function stopAudio() {
-      song.pause();
-      song.currentTime = 0;
-    }
-
-    // Stop song immediately when leaving page, minimizing, locking screen, or switching tabs
-    function handleExit() {
-      isLeaving = true;
-      stopAudio();
-    }
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        stopAudio();
-      } else if (!isLeaving) {
-        playSmoothAudio();
-      }
-    });
-
-    window.addEventListener("pagehide", handleExit);
-    window.addEventListener("beforeunload", handleExit);
-    window.addEventListener("freeze", handleExit);
-
-    // Unlock audio on first user gesture if autoplay was blocked
-    document.addEventListener("pointerdown", () => {
-      if (song.paused && !document.hidden && !isLeaving) {
-        playSmoothAudio();
-      }
-    }, { once: true });
-
-    window.addEventListener("load", () => {
-      playSmoothAudio();
-      setTimeout(() => {
-        document.getElementById("waitBtn").style.display = "block";
-      }, 2000);
-    });
-
-    function startReveal() {
-      if (countdownStarted) return;
-      countdownStarted = true;
-
-      if (song.paused && !document.hidden) playSmoothAudio();
-
-      const waitBtn = document.getElementById("waitBtn");
-      const hiddenBox = document.getElementById("hiddenBox");
-      const countdownPill = document.getElementById("countdownPill");
-
-      waitBtn.disabled = true;
-      waitBtn.style.opacity = "0.65";
-      hiddenBox.style.display = "block";
-
-      let left = 5;
-      countdownPill.textContent = `Opening in ${left}s...`;
-
-      const interval = setInterval(() => {
-        left--;
-        if (left > 0) {
-          countdownPill.textContent = `Opening in ${left}s...`;
-        } else {
-          clearInterval(interval);
-          countdownPill.textContent = "Taking you there...";
-          handleExit();
-          window.location.href = NEXT_PAGE;
-        }
-      }, 1000);
-    }
-  </script>
-</body>
-</html>
+    <button class="wait-btn" id="waitBtn
+      
