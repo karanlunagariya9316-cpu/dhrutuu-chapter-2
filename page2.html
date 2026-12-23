@@ -158,5 +158,128 @@
       </p>
     </section>
 
-    <button class="wait-btn" id="waitBtn
-      
+    <button class="wait-btn" id="waitBtn" onclick="startReveal()">
+      Click Here
+    </button>
+
+    <section class="hidden-box" id="hiddenBox">
+      <p class="hidden-msg" id="hiddenMsg">
+        Sorry babe aa vakhate hu tara mate kai vadhare spesial na kari sakyo. 🙁🙁<br>
+        Aa vakhate bass atlu j thyu mara thi ena mate sorry babe 🙂‍↕️🙂‍↕️
+      </p>
+      <div class="countdown-pill" id="countdownPill">Opening in 10s...</div>
+    </section>
+  </main>
+
+  <script>
+    const NEXT_PAGE = "download.html";
+    const song = document.getElementById("bdaySong");
+    let countdownStarted = false;
+    let isLeaving = false;
+
+    const petalsWrap = document.getElementById("petals");
+    const icons = ["🌸", "💗", "✨", "🎀"];
+    for (let i = 0; i < 18; i++) {
+      const el = document.createElement("div");
+      el.className = "petal";
+      el.textContent = icons[i % icons.length];
+      el.style.left = (Math.random() * 96) + "vw";
+      el.style.setProperty("--dur", (7 + Math.random() * 6) + "s");
+      el.style.setProperty("--delay", (Math.random() * 5) + "s");
+      petalsWrap.appendChild(el);
+    }
+
+    song.addEventListener("ended", () => {
+      if (document.hidden || isLeaving) return;
+      song.currentTime = 0;
+      song.play().catch(() => {});
+    });
+
+    function playSmoothAudio() {
+      if (document.hidden || isLeaving) return;
+      song.loop = true;
+      song.volume = 0;
+      song.play().then(() => {
+        let v = 0;
+        const fade = setInterval(() => {
+          if (document.hidden || isLeaving) {
+            clearInterval(fade);
+            return;
+          }
+          if (v < 0.9) {
+            v = Math.min(1, v + 0.1);
+            song.volume = v;
+          } else {
+            clearInterval(fade);
+          }
+        }, 140);
+      }).catch(() => {});
+    }
+
+    function stopAudio() {
+      song.pause();
+      song.currentTime = 0;
+    }
+
+    function handleExit() {
+      isLeaving = true;
+      stopAudio();
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stopAudio();
+      } else if (!isLeaving) {
+        playSmoothAudio();
+      }
+    });
+
+    window.addEventListener("pagehide", handleExit);
+    window.addEventListener("beforeunload", handleExit);
+    window.addEventListener("freeze", handleExit);
+
+    document.addEventListener("pointerdown", () => {
+      if (song.paused && !document.hidden && !isLeaving) {
+        playSmoothAudio();
+      }
+    }, { once: true });
+
+    window.addEventListener("load", () => {
+      playSmoothAudio();
+      setTimeout(() => {
+        document.getElementById("waitBtn").style.display = "block";
+      }, 2000);
+    });
+
+    function startReveal() {
+      if (countdownStarted) return;
+      countdownStarted = true;
+
+      if (song.paused && !document.hidden) playSmoothAudio();
+
+      const waitBtn = document.getElementById("waitBtn");
+      const hiddenBox = document.getElementById("hiddenBox");
+      const countdownPill = document.getElementById("countdownPill");
+
+      waitBtn.disabled = true;
+      waitBtn.style.opacity = "0.65";
+      hiddenBox.style.display = "block";
+
+      let left = 10;
+      countdownPill.textContent = `Opening in ${left}s...`;
+
+      const interval = setInterval(() => {
+        left--;
+        if (left > 0) {
+          countdownPill.textContent = `Opening in ${left}s...`;
+        } else {
+          clearInterval(interval);
+          countdownPill.textContent = "Taking you there...";
+          handleExit();
+          window.location.href = NEXT_PAGE;
+        }
+      }, 1000);
+    }
+  </script>
+</body>
+</html>
