@@ -82,18 +82,6 @@
       color: rgba(255, 255, 255, 0.94);
     }
 
-    .audio-btn {
-      margin-top: 18px;
-      padding: 8px 16px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.45);
-      background: rgba(0, 0, 0, 0.22);
-      color: #fff;
-      font-size: 12px;
-      font-family: 'Poppins', sans-serif;
-      cursor: pointer;
-    }
-
     .wait-btn {
       display: none;
       width: 100%;
@@ -167,7 +155,7 @@
 <body>
 
   <div id="petals"></div>
-  <audio id="bdaySong" src="song1.mp3" preload="auto" loop></audio>
+  <audio id="bdaySong" src="song1.mp3" preload="auto" loop playsinline></audio>
 
   <main class="stage">
     <section class="wish-card">
@@ -177,11 +165,10 @@
         Just a simple little wish to start your day.<br>
         May every single moment bring a smile to your face. ✨
       </p>
-      <button class="audio-btn" id="audioBtn" onclick="toggleAudio()">🔊 Song: Playing</button>
     </section>
 
     <button class="wait-btn" id="waitBtn" onclick="startReveal()">
-      Wait for Button ⏳
+      Click Here
     </button>
 
     <section class="hidden-box" id="hiddenBox">
@@ -197,8 +184,8 @@
   <script>
     const NEXT_PAGE = "download.html";
     const song = document.getElementById("bdaySong");
-    const audioBtn = document.getElementById("audioBtn");
     let countdownStarted = false;
+    let isLeaving = false;
 
     // Soft falling petals
     const petalsWrap = document.getElementById("petals");
@@ -213,13 +200,24 @@
       petalsWrap.appendChild(el);
     }
 
-    // Try smooth fade-in audio
+    // Repeat fallback in case a browser ignores loop
+    song.addEventListener("ended", () => {
+      if (document.hidden || isLeaving) return;
+      song.currentTime = 0;
+      song.play().catch(() => {});
+    });
+
     function playSmoothAudio() {
+      if (document.hidden || isLeaving) return;
+      song.loop = true;
       song.volume = 0;
       song.play().then(() => {
-        audioBtn.textContent = "🔊 Song: Playing";
         let v = 0;
         const fade = setInterval(() => {
+          if (document.hidden || isLeaving) {
+            clearInterval(fade);
+            return;
+          }
           if (v < 0.9) {
             v = Math.min(1, v + 0.1);
             song.volume = v;
@@ -227,19 +225,38 @@
             clearInterval(fade);
           }
         }, 140);
-      }).catch(() => {
-        audioBtn.textContent = "▶️ Tap to Play Song";
-      });
+      }).catch(() => {});
     }
 
-    function toggleAudio() {
-      if (song.paused) {
-        playSmoothAudio();
-      } else {
-        song.pause();
-        audioBtn.textContent = "🔇 Song: Paused";
-      }
+    function stopAudio() {
+      song.pause();
+      song.currentTime = 0;
     }
+
+    // Stop song immediately when leaving page, minimizing, locking screen, or switching tabs
+    function handleExit() {
+      isLeaving = true;
+      stopAudio();
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stopAudio();
+      } else if (!isLeaving) {
+        playSmoothAudio();
+      }
+    });
+
+    window.addEventListener("pagehide", handleExit);
+    window.addEventListener("beforeunload", handleExit);
+    window.addEventListener("freeze", handleExit);
+
+    // Unlock audio on first user gesture if autoplay was blocked
+    document.addEventListener("pointerdown", () => {
+      if (song.paused && !document.hidden && !isLeaving) {
+        playSmoothAudio();
+      }
+    }, { once: true });
 
     window.addEventListener("load", () => {
       playSmoothAudio();
@@ -252,7 +269,7 @@
       if (countdownStarted) return;
       countdownStarted = true;
 
-      if (song.paused) playSmoothAudio();
+      if (song.paused && !document.hidden) playSmoothAudio();
 
       const waitBtn = document.getElementById("waitBtn");
       const hiddenBox = document.getElementById("hiddenBox");
@@ -272,6 +289,7 @@
         } else {
           clearInterval(interval);
           countdownPill.textContent = "Taking you there...";
+          handleExit();
           window.location.href = NEXT_PAGE;
         }
       }, 1000);
