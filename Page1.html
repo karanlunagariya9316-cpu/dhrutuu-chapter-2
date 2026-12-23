@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Happy Birthday Dhrutuu 🎂</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, #5a0f2e, #a8325f, #ff9a9e);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 22px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    .petal {
+      position: fixed;
+      top: -12vh;
+      font-size: 26px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 0;
+      animation: fallPetal var(--dur) linear infinite var(--delay);
+    }
+
+    @keyframes fallPetal {
+      0% { opacity: 0; transform: translateY(0) rotate(0deg); }
+      15% { opacity: 0.35; }
+      85% { opacity: 0.35; }
+      100% { opacity: 0; transform: translateY(120vh) rotate(240deg); }
+    }
+
+    .stage {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+      animation: fadeUp 0.6s ease forwards;
+    }
+
+    .wish-card {
+      background: rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(255, 255, 255, 0.32);
+      border-radius: 28px;
+      padding: 32px 22px;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.35);
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      font-size: 12px;
+      letter-spacing: 0.6px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-family: 'Fredoka One', cursive, sans-serif;
+      font-size: 30px;
+      font-weight: 400;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    .wish-msg {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.75;
+      color: rgba(255, 255, 255, 0.94);
+    }
+
+    .audio-btn {
+      margin-top: 18px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      background: rgba(0, 0, 0, 0.22);
+      color: #fff;
+      font-size: 12px;
+      font-family: 'Poppins', sans-serif;
+      cursor: pointer;
+    }
+
+    .wait-btn {
+      display: none;
+      width: 100%;
+      margin-top: 22px;
+      padding: 18px 20px;
+      border-radius: 20px;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      background: linear-gradient(135deg, #ff2e63, #ff758f);
+      color: #fff;
+      font-size: 21px;
+      font-weight: 700;
+      font-family: 'Poppins', sans-serif;
+      cursor: pointer;
+      box-shadow: 0 14px 34px rgba(255, 46, 99, 0.55);
+      animation: popIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+
+    .wait-btn:active { transform: scale(0.97); }
+
+    .hidden-box {
+      display: none;
+      margin-top: 20px;
+      background: rgba(20, 4, 14, 0.58);
+      backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(255, 255, 255, 0.4);
+      border-radius: 24px;
+      padding: 22px 20px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+      animation: fadeUp 0.45s ease forwards;
+    }
+
+    .hidden-title {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: #ffc2d4;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    .hidden-msg {
+      margin: 0 0 16px;
+      font-size: 15px;
+      line-height: 1.7;
+      color: #fff;
+    }
+
+    .countdown-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.28), rgba(255,255,255,0.12));
+      border: 1px solid rgba(255,255,255,0.45);
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.78); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes fadeUp {
+      0% { opacity: 0; transform: translateY(14px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="petals"></div>
+  <audio id="bdaySong" src="song1.mp3" preload="auto" loop></audio>
+
+  <main class="stage">
+    <section class="wish-card">
+      <div class="tag">27 April • Special Day</div>
+      <h1>Happy Birthday, Dhrutuu 🎂</h1>
+      <p class="wish-msg">
+        Just a simple little wish to start your day.<br>
+        May every single moment bring a smile to your face. ✨
+      </p>
+      <button class="audio-btn" id="audioBtn" onclick="toggleAudio()">🔊 Song: Playing</button>
+    </section>
+
+    <button class="wait-btn" id="waitBtn" onclick="startReveal()">
+      Wait for Button ⏳
+    </button>
+
+    <section class="hidden-box" id="hiddenBox">
+      <div class="hidden-title">Secret Message</div>
+      <p class="hidden-msg" id="hiddenMsg">
+        Wait… did you really think it ends here? 😉<br>
+        Something way bigger and cuter is unlocking for you…
+      </p>
+      <div class="countdown-pill" id="countdownPill">Opening in 5s...</div>
+    </section>
+  </main>
+
+  <script>
+    const NEXT_PAGE = "download.html";
+    const song = document.getElementById("bdaySong");
+    const audioBtn = document.getElementById("audioBtn");
+    let countdownStarted = false;
+
+    // Soft falling petals
+    const petalsWrap = document.getElementById("petals");
+    const icons = ["🌸", "💗", "✨", "🎀"];
+    for (let i = 0; i < 18; i++) {
+      const el = document.createElement("div");
+      el.className = "petal";
+      el.textContent = icons[i % icons.length];
+      el.style.left = (Math.random() * 96) + "vw";
+      el.style.setProperty("--dur", (7 + Math.random() * 6) + "s");
+      el.style.setProperty("--delay", (Math.random() * 5) + "s");
+      petalsWrap.appendChild(el);
+    }
+
+    // Try smooth fade-in audio
+    function playSmoothAudio() {
+      song.volume = 0;
+      song.play().then(() => {
+        audioBtn.textContent = "🔊 Song: Playing";
+        let v = 0;
+        const fade = setInterval(() => {
+          if (v < 0.9) {
+            v = Math.min(1, v + 0.1);
+            song.volume = v;
+          } else {
+            clearInterval(fade);
+          }
+        }, 140);
+      }).catch(() => {
+        audioBtn.textContent = "▶️ Tap to Play Song";
+      });
+    }
+
+    function toggleAudio() {
+      if (song.paused) {
+        playSmoothAudio();
+      } else {
+        song.pause();
+        audioBtn.textContent = "🔇 Song: Paused";
+      }
+    }
+
+    window.addEventListener("load", () => {
+      playSmoothAudio();
+      setTimeout(() => {
+        document.getElementById("waitBtn").style.display = "block";
+      }, 2000);
+    });
+
+    function startReveal() {
+      if (countdownStarted) return;
+      countdownStarted = true;
+
+      if (song.paused) playSmoothAudio();
+
+      const waitBtn = document.getElementById("waitBtn");
+      const hiddenBox = document.getElementById("hiddenBox");
+      const countdownPill = document.getElementById("countdownPill");
+
+      waitBtn.disabled = true;
+      waitBtn.style.opacity = "0.65";
+      hiddenBox.style.display = "block";
+
+      let left = 5;
+      countdownPill.textContent = `Opening in ${left}s...`;
+
+      const interval = setInterval(() => {
+        left--;
+        if (left > 0) {
+          countdownPill.textContent = `Opening in ${left}s...`;
+        } else {
+          clearInterval(interval);
+          countdownPill.textContent = "Taking you there...";
+          window.location.href = NEXT_PAGE;
+        }
+      }, 1000);
+    }
+  </script>
+</body>
+</html>
