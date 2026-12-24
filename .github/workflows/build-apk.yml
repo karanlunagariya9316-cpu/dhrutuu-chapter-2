@@ -55,6 +55,7 @@ jobs:
           mkdir -p android-app/app/src/main/java/com/dhrutuu/chapter2
           mkdir -p android-app/app/src/main/res/layout
           mkdir -p android-app/app/src/main/res/values
+          mkdir -p android-app/app/src/main/res/anim
 
           cat << 'EOF' > android-app/gradle.properties
           org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
@@ -125,31 +126,141 @@ jobs:
           </resources>
           EOF
 
+          cat << 'EOF' > android-app/app/src/main/res/anim/slide_in_up.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <set xmlns:android="http://schemas.android.com/apk/res/android"
+              android:interpolator="@android:anim/decelerate_interpolator">
+            <translate
+                android:fromYDelta="12%"
+                android:toYDelta="0%"
+                android:duration="340" />
+            <alpha
+                android:fromAlpha="0.0"
+                android:toAlpha="1.0"
+                android:duration="300" />
+          </set>
+          EOF
+
+          cat << 'EOF' > android-app/app/src/main/res/anim/slide_out_down.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <set xmlns:android="http://schemas.android.com/apk/res/android"
+              android:interpolator="@android:anim/accelerate_interpolator">
+            <translate
+                android:fromYDelta="0%"
+                android:toYDelta="12%"
+                android:duration="280" />
+            <alpha
+                android:fromAlpha="1.0"
+                android:toAlpha="0.0"
+                android:duration="260" />
+          </set>
+          EOF
+
+          cat << 'EOF' > android-app/app/src/main/res/anim/fade_out.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <alpha xmlns:android="http://schemas.android.com/apk/res/android"
+              android:fromAlpha="1.0"
+              android:toAlpha="0.0"
+              android:duration="240" />
+          EOF
+
+          cat << 'EOF' > android-app/app/src/main/res/anim/icon_pop.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <set xmlns:android="http://schemas.android.com/apk/res/android"
+              android:interpolator="@android:anim/overshoot_interpolator">
+            <scale
+                android:fromXScale="0.72"
+                android:toXScale="1.0"
+                android:fromYScale="0.72"
+                android:toYScale="1.0"
+                android:pivotX="50%"
+                android:pivotY="50%"
+                android:duration="650" />
+            <alpha
+                android:fromAlpha="0.0"
+                android:toAlpha="1.0"
+                android:duration="450" />
+          </set>
+          EOF
+
+          cat << 'EOF' > android-app/app/src/main/res/values/styles.xml
+          <resources>
+            <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+              <item name="android:windowBackground">#0E0B0A</item>
+              <item name="android:windowAnimationStyle">@style/AppWindowAnim</item>
+            </style>
+
+            <style name="AppWindowAnim" parent="@android:style/Animation.Activity">
+              <item name="android:activityOpenEnterAnimation">@anim/slide_in_up</item>
+              <item name="android:activityOpenExitAnimation">@anim/fade_out</item>
+              <item name="android:activityCloseEnterAnimation">@android:anim/fade_in</item>
+              <item name="android:activityCloseExitAnimation">@anim/slide_out_down</item>
+            </style>
+          </resources>
+          EOF
+
           cat << 'EOF' > android-app/app/src/main/res/layout/activity_main.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <WebView xmlns:android="http://schemas.android.com/apk/res/android"
-              android:id="@+id/webview"
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
               android:layout_width="match_parent"
-              android:layout_height="match_parent" />
+              android:layout_height="match_parent"
+              android:background="#0E0B0A">
+
+            <WebView
+                android:id="@+id/webview"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:alpha="0" />
+
+            <FrameLayout
+                android:id="@+id/splash_overlay"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="#0E0B0A">
+
+              <ImageView
+                  android:id="@+id/splash_icon"
+                  android:layout_width="132dp"
+                  android:layout_height="132dp"
+                  android:layout_gravity="center"
+                  android:scaleType="centerCrop"
+                  android:src="@mipmap/ic_launcher_round"
+                  android:contentDescription="@string/app_name" />
+            </FrameLayout>
+          </FrameLayout>
           EOF
 
           cat << 'EOF' > android-app/app/src/main/java/com/dhrutuu/chapter2/MainActivity.java
           package com.dhrutuu.chapter2;
 
           import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.view.View;
+          import android.view.animation.Animation;
+          import android.view.animation.AnimationUtils;
           import android.webkit.WebChromeClient;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
+          import android.widget.ImageView;
           import androidx.appcompat.app.AppCompatActivity;
 
           public class MainActivity extends AppCompatActivity {
             private WebView webView;
+            private View splashOverlay;
+            private boolean splashDismissed = false;
 
             @Override
             protected void onCreate(Bundle savedInstanceState) {
+              overridePendingTransition(R.anim.slide_in_up, R.anim.fade_out);
               super.onCreate(savedInstanceState);
               setContentView(R.layout.activity_main);
+
+              splashOverlay = findViewById(R.id.splash_overlay);
+              ImageView splashIcon = findViewById(R.id.splash_icon);
+              Animation popAnim = AnimationUtils.loadAnimation(this, R.anim.icon_pop);
+              splashIcon.startAnimation(popAnim);
 
               webView = findViewById(R.id.webview);
               WebSettings settings = webView.getSettings();
@@ -157,9 +268,30 @@ jobs:
               settings.setDomStorageEnabled(true);
               settings.setMediaPlaybackRequiresUserGesture(false);
 
-              webView.setWebViewClient(new WebViewClient());
+              webView.setWebViewClient(new WebViewClient() {
+                @Override
+                public void onPageFinished(WebView view, String url) {
+                  new Handler(Looper.getMainLooper()).postDelayed(() -> hideSplash(), 450);
+                }
+              });
               webView.setWebChromeClient(new WebChromeClient());
               webView.loadUrl("https://karanlunagariya9316-cpu.github.io/dhrutuu-chapter-2/");
+
+              new Handler(Looper.getMainLooper()).postDelayed(() -> hideSplash(), 1800);
+            }
+
+            private void hideSplash() {
+              if (splashDismissed || splashOverlay == null) return;
+              splashDismissed = true;
+
+              webView.animate().alpha(1f).setDuration(350).start();
+              splashOverlay.animate()
+                  .alpha(0f)
+                  .scaleX(1.08f)
+                  .scaleY(1.08f)
+                  .setDuration(420)
+                  .withEndAction(() -> splashOverlay.setVisibility(View.GONE))
+                  .start();
             }
 
             @Override
@@ -168,7 +300,14 @@ jobs:
                 webView.goBack();
               } else {
                 super.onBackPressed();
+                overridePendingTransition(android.R.anim.fade_in, R.anim.slide_out_down);
               }
+            }
+
+            @Override
+            public void finish() {
+              super.finish();
+              overridePendingTransition(android.R.anim.fade_in, R.anim.slide_out_down);
             }
           }
           EOF
@@ -183,7 +322,7 @@ jobs:
                 android:roundIcon="@mipmap/ic_launcher_round"
                 android:label="@string/app_name"
                 android:usesCleartextTraffic="true"
-                android:theme="@style/Theme.AppCompat.NoActionBar">
+                android:theme="@style/AppTheme">
               <activity
                   android:name=".MainActivity"
                   android:exported="true">
