@@ -179,6 +179,8 @@ jobs:
             <uses-permission android:name="android.permission.INTERNET" />
             <application
                 android:allowBackup="true"
+                android:icon="@mipmap/ic_launcher"
+                android:roundIcon="@mipmap/ic_launcher_round"
                 android:label="@string/app_name"
                 android:usesCleartextTraffic="true"
                 android:theme="@style/Theme.AppCompat.NoActionBar">
@@ -193,6 +195,47 @@ jobs:
             </application>
           </manifest>
           EOF
+
+          if [ -f "app-icon.png" ]; then
+            python3 - << 'PYEOF'
+          import os, shutil, subprocess
+
+          src = "app-icon.png"
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+
+          has_pil = False
+          try:
+              from PIL import Image
+              has_pil = True
+          except Exception:
+              has_pil = False
+
+          has_convert = shutil.which("convert") is not None
+
+          for folder, px in sizes.items():
+              out_dir = os.path.join("android-app/app/src/main/res", folder)
+              os.makedirs(out_dir, exist_ok=True)
+              out_launcher = os.path.join(out_dir, "ic_launcher.png")
+              out_round = os.path.join(out_dir, "ic_launcher_round.png")
+
+              if has_pil:
+                  img = Image.open(src).convert("RGBA").resize((px, px), Image.Resampling.LANCZOS)
+                  img.save(out_launcher, "PNG")
+                  img.save(out_round, "PNG")
+              elif has_convert:
+                  subprocess.run(["convert", src, "-resize", f"{px}x{px}!", out_launcher], check=True)
+                  shutil.copyfile(out_launcher, out_round)
+              else:
+                  shutil.copyfile(src, out_launcher)
+                  shutil.copyfile(src, out_round)
+          PYEOF
+          fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
