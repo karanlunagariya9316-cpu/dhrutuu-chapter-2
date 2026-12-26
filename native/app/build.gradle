@@ -38,8 +38,8 @@ tasks.register('copyMedia', Copy) {
 }
 
 tasks.register('copyIcon', Copy) {
-    from '../../app-icon.png'
-    rename { 'app_icon.png' }
+    from '../../assets/icon.jpg'
+    rename { 'app_icon.jpg' }
     into "$buildDir/iconres/drawable-nodpi"
 }
 
