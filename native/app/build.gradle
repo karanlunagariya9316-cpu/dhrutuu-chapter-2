@@ -31,6 +31,12 @@ android {
     }
 }
 
+tasks.register('copyMedia', Copy) {
+    from '../../song1.mp3', '../../IMG-20260401-WA0021.jpg'
+    from('../../assets') { into 'assets' }
+    into "$buildDir/media"
+}
+
 tasks.register('copyIcon') {
     def source = file('../../assets/icon.jpg')
     def target = file("$buildDir/iconres/drawable-nodpi/app_icon.png")
@@ -44,12 +50,6 @@ tasks.register('copyIcon') {
         target.parentFile.mkdirs()
         javax.imageio.ImageIO.write(image.getSubimage(x, y, side, side), 'png', target)
     }
-}
-
-tasks.register('copyIcon', Copy) {
-    from '../../assets/icon.jpg'
-    rename { 'app_icon.jpg' }
-    into "$buildDir/iconres/drawable-nodpi"
 }
 
 preBuild.dependsOn 'copyMedia', 'copyIcon'
