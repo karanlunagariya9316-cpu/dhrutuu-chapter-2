@@ -43,9 +43,9 @@ private class Section(
 
 private val sections = listOf(
     Section("Memories", "Photos & videos", Icons.Filled.Favorite, Color(0xFFE0457B)),
-    Section("Letter", "Tara mate", Icons.Filled.Email, Color(0xFFE8765C)),
-    Section("Gift", "Ek surprise", Icons.Filled.Star, Color(0xFF8E44AD)),
-    Section("Surprise", "Jaldi avse", Icons.Filled.Lock, Color(0xFF7A1E48))
+    Section("Letter", "For you", Icons.Filled.Email, Color(0xFFE8765C)),
+    Section("Gift", "open me", Icons.Filled.Star, Color(0xFF8E44AD)),
+    Section("Surprise", "coming soon", Icons.Filled.Lock, Color(0xFF7A1E48))
 )
 
 @Composable
@@ -136,7 +136,7 @@ private fun Home(photo: ImageBitmap?, onOpen: (Int) -> Unit) {
             }
         }
 
-        Text("Tara surprises", color = Color.White,
+        Text("your surprises", color = Color.White,
             fontSize = 17.sp, fontWeight = FontWeight.Bold)
 
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -193,7 +193,7 @@ private fun DetailPage(section: Section, onBack: () -> Unit) {
                 Icon(section.icon, null, Modifier.size(52.dp), tint = Color.White)
             }
             Spacer(Modifier.height(20.dp))
-            Text("Jaldi avse ✨", color = Color.White, fontSize = 20.sp)
+            Text("coming soon✨", color = Color.White, fontSize = 20.sp)
         }
     }
 }
