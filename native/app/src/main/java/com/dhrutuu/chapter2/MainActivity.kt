@@ -29,12 +29,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             Crossfade(unlocked, animationSpec = tween(700), label = "screen") { open ->
                 if (open) {
-                    Box(
-                        Modifier.fillMaxSize().background(AppGradient),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("Happy Birthday, Dhrutuu 🎂", color = Color.White, fontSize = 24.sp)
-                    }
+                    DashboardScreen()
                 } else {
                     LockScreen(onUnlocked = {
                         unlocked = true
