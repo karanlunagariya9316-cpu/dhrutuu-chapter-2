@@ -1,8 +1,18 @@
 package com.dhrutuu.chapter2
 
 import android.graphics.BitmapFactory
+import android.media.MediaPlayer
+import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,16 +29,26 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.delay
 
 private val Dark = Color(0xFF240514)
 private val BarColor = Color(0xFF3A0820)
@@ -47,6 +67,19 @@ private val sections = listOf(
     Section("Gift", "open me", Icons.Filled.Star, Color(0xFF8E44AD)),
     Section("Surprise", "coming soon", Icons.Filled.Lock, Color(0xFF7A1E48))
 )
+
+private class BoxSong {
+    var player: MediaPlayer? = null
+    var prepared = false
+    var gone = false
+    var want = false
+
+    fun kick() {
+        val p = player ?: return
+        if (gone || !want || !prepared || p.isPlaying) return
+        p.start()
+    }
+}
 
 @Composable
 fun DashboardScreen() {
@@ -68,6 +101,7 @@ fun DashboardScreen() {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Crossfade(open, label = "page") { page ->
                     if (page == 0) Home(photo) { open = it }
+                    else if (page == 1) BoxOne(photo)
                     else DetailPage(sections[page - 1]) { open = 0 }
                 }
             }
@@ -94,6 +128,197 @@ fun DashboardScreen() {
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun BoxOne(photo: ImageBitmap?) {
+    var play by remember { mutableStateOf(false) }
+    var photos by remember { mutableStateOf(false) }
+    BoxOneSong(play)
+    if (!photos) {
+        Gramophone(photo, onPlay = { play = true }, onDone = { photos = true })
+    } else {
+        MemoryPhotos()
+    }
+}
+
+@Composable
+private fun BoxOneSong(play: Boolean) {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    val song = remember { BoxSong() }
+    song.want = play
+
+    DisposableEffect(owner) {
+        val player = MediaPlayer()
+        song.player = player
+        song.gone = false
+        song.prepared = false
+        runCatching {
+            context.assets.openFd("assets/box1.mp3").use { afd ->
+                player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            }
+            player.isLooping = true
+            player.setOnPreparedListener {
+                song.prepared = true
+                song.kick()
+            }
+            player.prepareAsync()
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            val p = song.player ?: return@LifecycleEventObserver
+            if (song.gone || !song.prepared) return@LifecycleEventObserver
+            if (event == Lifecycle.Event.ON_STOP && p.isPlaying) p.pause()
+            if (event == Lifecycle.Event.ON_START) song.kick()
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose {
+            song.gone = true
+            owner.lifecycle.removeObserver(observer)
+            runCatching { player.reset() }
+            player.release()
+            song.player = null
+        }
+    }
+
+    LaunchedEffect(play) { song.kick() }
+}
+
+@Composable
+private fun Gramophone(photo: ImageBitmap?, onPlay: () -> Unit, onDone: () -> Unit) {
+    val appear = remember { Animatable(0f) }
+    val arm = remember { Animatable(0f) }
+    val fade = remember { Animatable(1f) }
+    val view = LocalView.current
+
+    LaunchedEffect(Unit) {
+        appear.animateTo(1f, tween(800, easing = FastOutSlowInEasing))
+        arm.animateTo(1f, tween(1300, easing = FastOutSlowInEasing))
+        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        onPlay()
+        delay(1500)
+        fade.animateTo(0f, tween(600))
+        onDone()
+    }
+
+    Box(
+        Modifier.fillMaxSize().background(Dark).graphicsLayer { alpha = fade.value },
+        contentAlignment = Alignment.Center
+    ) {
+        RecordPlayer(photo, appear.value, arm.value)
+    }
+}
+
+@Composable
+private fun RecordPlayer(photo: ImageBitmap?, appear: Float, arm: Float) {
+    val spin by rememberInfiniteTransition(label = "spin").animateFloat(
+        0f, 360f,
+        infiniteRepeatable(tween(2400, easing = LinearEasing)),
+        label = "deg"
+    )
+    Box(
+        Modifier.size(320.dp).graphicsLayer {
+            val s = 0.86f + appear * 0.14f
+            scaleX = s
+            scaleY = s
+            alpha = appear
+        },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier.size(250.dp).graphicsLayer { rotationZ = spin }
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val r = size.minDimension / 2f
+                drawCircle(Color(0xFF141414), r)
+                for (i in 1..7) {
+                    drawCircle(
+                        Color.White.copy(alpha = 0.07f),
+                        r * (0.40f + i * 0.07f),
+                        style = Stroke(1.6f)
+                    )
+                }
+            }
+            if (photo != null) {
+                Image(
+                    photo, null,
+                    Modifier.align(Alignment.Center).size(92.dp).clip(CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+            }
+            Box(
+                Modifier.align(Alignment.Center).size(8.dp).clip(CircleShape)
+                    .background(Color(0xFF111111))
+            )
+        }
+        Canvas(
+            Modifier.fillMaxSize().graphicsLayer {
+                rotationZ = (1f - arm) * -36f
+                transformOrigin = TransformOrigin(0.82f, 0.18f)
+            }
+        ) {
+            val pivot = Offset(size.width * 0.82f, size.height * 0.18f)
+            val tip = Offset(size.width * 0.72f, size.height * 0.53f)
+            drawCircle(Color(0xFFD8C4C4), 11f, pivot)
+            drawLine(Color(0xFFF0E4E4), pivot, tip, 6f, cap = StrokeCap.Round)
+            drawCircle(Color(0xFFE0457B), 7f, tip)
+        }
+    }
+}
+
+@Composable
+private fun MemoryPhotos() {
+    val context = LocalContext.current
+    val names = remember {
+        context.assets.list("assets/box1/photos").orEmpty()
+            .filter {
+                val ext = it.substringAfterLast('.', "").lowercase()
+                ext == "jpg" || ext == "jpeg"
+            }
+            .sorted()
+    }
+    var index by remember { mutableIntStateOf(0) }
+    val current = names.getOrNull(index)
+    val bitmap = remember(current) {
+        current?.let { name ->
+            runCatching {
+                val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+                context.assets.open("assets/box1/photos/$name").use {
+                    BitmapFactory.decodeStream(it, null, options)
+                }?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(Dark)) {
+        if (names.isEmpty() || bitmap == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("Photos will come here", color = Color.White.copy(alpha = 0.75f), fontSize = 16.sp)
+            }
+        } else {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                Row(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().clickable {
+                            if (index > 0) index--
+                        }
+                    )
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().clickable {
+                            if (index < names.lastIndex) index++
+                        }
+                    )
+                }
+            }
+            Text(
+                "${index + 1} / ${names.size}",
+                color = Color.White.copy(alpha = 0.7f),
+                fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp)
+            )
         }
     }
 }
