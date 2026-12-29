@@ -54,6 +54,16 @@ private val Dark = Color(0xFF240514)
 private val BarColor = Color(0xFF3A0820)
 private val Accent = Color(0xFFE0457B)
 
+private fun Modifier.boxBackdrop() = this
+    .background(
+        Brush.verticalGradient(
+            listOf(Color(0xFF5A0F2E), Color(0xFFA8325F), Color(0xFF240514))
+        )
+    )
+    .background(
+        Brush.radialGradient(listOf(Color(0x66FF9A9E), Color.Transparent))
+    )
+
 private class Section(
     val title: String,
     val subtitle: String,
@@ -95,12 +105,20 @@ fun DashboardScreen() {
             }?.asImageBitmap()
         }.getOrNull()
     }
+    val cover = remember {
+        runCatching {
+            val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+            context.assets.open("assets/box1cover.jpg").use {
+                BitmapFactory.decodeStream(it, null, options)
+            }?.asImageBitmap()
+        }.getOrNull()
+    }
 
     MaterialTheme(colorScheme = darkColorScheme()) {
         Column(Modifier.fillMaxSize().background(Dark)) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Crossfade(open, label = "page") { page ->
-                    if (page == 0) Home(photo) { open = it }
+                    if (page == 0) Home(photo, cover) { open = it }
                     else if (page == 1) BoxOne(photo)
                     else DetailPage(sections[page - 1]) { open = 0 }
                 }
@@ -204,7 +222,7 @@ private fun Gramophone(photo: ImageBitmap?, onPlay: () -> Unit, onDone: () -> Un
     }
 
     Box(
-        Modifier.fillMaxSize().background(Dark).graphicsLayer { alpha = fade.value },
+        Modifier.fillMaxSize().boxBackdrop().graphicsLayer { alpha = fade.value },
         contentAlignment = Alignment.Center
     ) {
         RecordPlayer(photo, appear.value, arm.value)
@@ -292,7 +310,7 @@ private fun MemoryPhotos() {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Dark)) {
+    Column(Modifier.fillMaxSize().boxBackdrop()) {
         if (names.isEmpty() || bitmap == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("Photos will come here", color = Color.White.copy(alpha = 0.75f), fontSize = 16.sp)
@@ -324,7 +342,8 @@ private fun MemoryPhotos() {
 }
 
 @Composable
-private fun Home(photo: ImageBitmap?, onOpen: (Int) -> Unit) {
+private fun Home(photo: ImageBitmap?, cover: ImageBitmap?, onOpen: (Int) -> Unit) {
+    val card = cover ?: photo
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -348,8 +367,8 @@ private fun Home(photo: ImageBitmap?, onOpen: (Int) -> Unit) {
                 .background(Accent)
                 .clickable { onOpen(1) }
         ) {
-            if (photo != null) {
-                Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (card != null) {
+                Image(card, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
             Box(Modifier.fillMaxSize().background(
                 Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6240514)))
