@@ -11,10 +11,12 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -344,51 +346,140 @@ private fun MemoryPhotos() {
 @Composable
 private fun Home(photo: ImageBitmap?, cover: ImageBitmap?, onOpen: (Int) -> Unit) {
     val card = cover ?: photo
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (photo != null) {
-                Image(photo, "Dhrutuu", Modifier.size(52.dp).clip(CircleShape),
-                    contentScale = ContentScale.Crop)
-            }
-            Spacer(Modifier.width(14.dp))
-            Column {
-                Text("Hey Dhrutuu", color = Color.White,
-                    fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("Chapter 2", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
-            }
-        }
-
-        Box(
-            Modifier.fillMaxWidth().height(250.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Accent)
-                .clickable { onOpen(1) }
+    Box(Modifier.fillMaxSize()) {
+        HomeGlow()
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            if (card != null) {
-                Image(card, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Rise(Modifier.fillMaxWidth(), 0) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(photo)
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text("Hey Dhrutuu", color = Color.White,
+                            fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("Chapter 2", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+                    }
+                }
             }
-            Box(Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6240514)))
-            ))
-            Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
-                Text("Memories", color = Color.White,
-                    fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text("Photos & videos", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+
+            Rise(Modifier.fillMaxWidth(), 120) {
+                Box(
+                    Modifier.fillMaxWidth().height(250.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
+                        .background(Accent)
+                        .clickable { onOpen(1) }
+                ) {
+                    if (card != null) {
+                        Image(card, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    }
+                    Box(Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6240514)))
+                    ))
+                    Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
+                        Text("Memories", color = Color.White,
+                            fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("Photos & videos", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                    }
+                }
+            }
+
+            Rise(Modifier.fillMaxWidth(), 220) {
+                Text("your surprises", color = Color.White,
+                    fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+
+            Rise(Modifier.fillMaxWidth(), 300) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    AppCard(sections[1], Modifier.weight(1f)) { onOpen(2) }
+                    AppCard(sections[2], Modifier.weight(1f)) { onOpen(3) }
+                }
+            }
+            Rise(Modifier.fillMaxWidth(), 400) {
+                AppCard(sections[3], Modifier.fillMaxWidth()) { onOpen(4) }
             }
         }
-
-        Text("your surprises", color = Color.White,
-            fontSize = 17.sp, fontWeight = FontWeight.Bold)
-
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            AppCard(sections[1], Modifier.weight(1f)) { onOpen(2) }
-            AppCard(sections[2], Modifier.weight(1f)) { onOpen(3) }
-        }
-        AppCard(sections[3], Modifier.fillMaxWidth()) { onOpen(4) }
     }
+}
+
+@Composable
+private fun HomeGlow() {
+    val shift by rememberInfiniteTransition(label = "glow").animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(8000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "shift"
+    )
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color(0xFF3A0A22), Color(0xFF240514), Color(0xFF12030A)))
+        )
+    ) {
+        Box(
+            Modifier
+                .size(300.dp)
+                .offset(x = (-90).dp + (shift * 28).dp, y = (-70).dp)
+                .background(
+                    Brush.radialGradient(listOf(Color(0x73A8325F), Color.Transparent)),
+                    CircleShape
+                )
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .size(240.dp)
+                .offset(x = 50.dp, y = 40.dp - (shift * 20).dp)
+                .background(
+                    Brush.radialGradient(listOf(Color(0x33FF9A9E), Color.Transparent)),
+                    CircleShape
+                )
+        )
+    }
+}
+
+@Composable
+private fun Avatar(photo: ImageBitmap?) {
+    val spin by rememberInfiniteTransition(label = "ring").animateFloat(
+        0f, 360f,
+        infiniteRepeatable(tween(12000, easing = LinearEasing)),
+        label = "spin"
+    )
+    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = spin }) {
+            drawArc(
+                brush = Brush.sweepGradient(
+                    listOf(Color(0xFFE0457B), Color(0xFFFF9A9E), Color(0xFF5A0F2E), Color(0xFFE0457B))
+                ),
+                startAngle = 0f,
+                sweepAngle = 300f,
+                useCenter = false,
+                style = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+        if (photo != null) {
+            Image(
+                photo, "Dhrutuu",
+                Modifier.size(52.dp).clip(CircleShape),
+                contentScale = ContentScale.Crop
+            )
+        }
+    }
+}
+
+@Composable
+private fun Rise(modifier: Modifier = Modifier, delayMs: Int, content: @Composable () -> Unit) {
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(delayMs.toLong())
+        shown.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
+    }
+    Box(
+        modifier.graphicsLayer {
+            alpha = shown.value
+            translationY = (1f - shown.value) * 18f * density
+        }
+    ) { content() }
 }
 
 @Composable
@@ -396,6 +487,7 @@ private fun AppCard(section: Section, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier
             .clip(RoundedCornerShape(22.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(22.dp))
             .background(BarColor)
             .clickable(onClick = onClick)
             .padding(18.dp)
