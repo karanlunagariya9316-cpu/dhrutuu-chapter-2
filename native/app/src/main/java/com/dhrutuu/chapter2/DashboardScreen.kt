@@ -530,4 +530,53 @@ private fun AppCard(section: Section, modifier: Modifier, onClick: () -> Unit) {
         infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "pulse"
     )
-    Col
+    Column(
+        modifier
+            .clip(RoundedCornerShape(22.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(22.dp))
+            .background(BarColor)
+            .clickable(onClick = onClick)
+            .padding(18.dp)
+    ) {
+        Box(
+            Modifier.size(46.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
+                .clip(RoundedCornerShape(14.dp)).background(section.color),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(section.icon, null, tint = Color.White)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(section.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(section.subtitle, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun DetailPage(section: Section, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Dark)) {
+        Row(
+            Modifier.fillMaxWidth().padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Filled.ArrowBack, "Back", tint = Color.White)
+            }
+            Text(section.title, color = Color.White,
+                fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(
+            Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                Modifier.size(110.dp).clip(CircleShape).background(section.color),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(section.icon, null, Modifier.size(52.dp), tint = Color.White)
+            }
+            Spacer(Modifier.height(20.dp))
+            Text("coming soon✨", color = Color.White, fontSize = 20.sp)
+        }
+    }
+}
