@@ -19,6 +19,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.delay
+import kotlin.math.absoluteValue
 
 private val Dark = Color(0xFF240514)
 private val BarColor = Color(0xFF3A0820)
@@ -299,42 +302,74 @@ private fun MemoryPhotos() {
             }
             .sorted()
     }
-    var index by remember { mutableIntStateOf(0) }
-    val current = names.getOrNull(index)
-    val bitmap = remember(current) {
-        current?.let { name ->
-            runCatching {
-                val options = BitmapFactory.Options().apply { inSampleSize = 2 }
-                context.assets.open("assets/box1/photos/$name").use {
-                    BitmapFactory.decodeStream(it, null, options)
-                }?.asImageBitmap()
-            }.getOrNull()
-        }
-    }
 
     Column(Modifier.fillMaxSize().boxBackdrop()) {
-        if (names.isEmpty() || bitmap == null) {
+        Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 26.dp)) {
+            Text(
+                "OVER 1 YEAR",
+                color = Color(0xFFFFC2D4),
+                fontSize = 12.sp,
+                letterSpacing = 3.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                "Memories",
+                color = Color.White,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        if (names.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("Photos will come here", color = Color.White.copy(alpha = 0.75f), fontSize = 16.sp)
             }
         } else {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                Row(Modifier.fillMaxSize()) {
+            val pager = rememberPagerState { names.size }
+            BoxWithConstraints(
+                Modifier.weight(1f).fillMaxWidth().padding(top = 18.dp, bottom = 8.dp)
+            ) {
+                HorizontalPager(
+                    state = pager,
+                    contentPadding = PaddingValues(horizontal = maxWidth * 0.12f),
+                    pageSpacing = 14.dp,
+                    beyondBoundsPageCount = 1,
+                    modifier = Modifier.fillMaxSize()
+                ) { page ->
+                    val name = names[page]
+                    val bitmap = remember(name) {
+                        runCatching {
+                            val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+                            context.assets.open("assets/box1/photos/$name").use {
+                                BitmapFactory.decodeStream(it, null, options)
+                            }?.asImageBitmap()
+                        }.getOrNull()
+                    }
+                    val away = ((pager.currentPage - page) + pager.currentPageOffsetFraction)
+                        .absoluteValue
+                        .coerceIn(0f, 1f)
                     Box(
-                        Modifier.weight(1f).fillMaxHeight().clickable {
-                            if (index > 0) index--
+                        Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight()
+                            .graphicsLayer {
+                                val scale = 1f - 0.08f * away
+                                scaleX = scale
+                                scaleY = scale
+                                alpha = 1f - 0.28f * away
+                            }
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(Color(0xFF2A0A18))
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(26.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (bitmap != null) {
+                            Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         }
-                    )
-                    Box(
-                        Modifier.weight(1f).fillMaxHeight().clickable {
-                            if (index < names.lastIndex) index++
-                        }
-                    )
+                    }
                 }
             }
             Text(
-                "${index + 1} / ${names.size}",
+                "${pager.currentPage + 1}  /  ${names.size}",
                 color = Color.White.copy(alpha = 0.7f),
                 fontSize = 13.sp,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp)
@@ -365,8 +400,14 @@ private fun Home(photo: ImageBitmap?, cover: ImageBitmap?, onOpen: (Int) -> Unit
             }
 
             Rise(Modifier.fillMaxWidth(), 120) {
+                val float by rememberInfiniteTransition(label = "card").animateFloat(
+                    0f, 1f,
+                    infiniteRepeatable(tween(4600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                    label = "float"
+                )
                 Box(
                     Modifier.fillMaxWidth().height(250.dp)
+                        .graphicsLayer { translationY = (float - 0.5f) * 8f * density }
                         .clip(RoundedCornerShape(24.dp))
                         .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
                         .background(Accent)
@@ -484,52 +525,9 @@ private fun Rise(modifier: Modifier = Modifier, delayMs: Int, content: @Composab
 
 @Composable
 private fun AppCard(section: Section, modifier: Modifier, onClick: () -> Unit) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(22.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(22.dp))
-            .background(BarColor)
-            .clickable(onClick = onClick)
-            .padding(18.dp)
-    ) {
-        Box(
-            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(section.color),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(section.icon, null, tint = Color.White)
-        }
-        Spacer(Modifier.height(14.dp))
-        Text(section.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        Text(section.subtitle, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
-    }
-}
-
-@Composable
-private fun DetailPage(section: Section, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Dark)) {
-        Row(
-            Modifier.fillMaxWidth().padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, "Back", tint = Color.White)
-            }
-            Text(section.title, color = Color.White,
-                fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        }
-        Column(
-            Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Box(
-                Modifier.size(110.dp).clip(CircleShape).background(section.color),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(section.icon, null, Modifier.size(52.dp), tint = Color.White)
-            }
-            Spacer(Modifier.height(20.dp))
-            Text("coming soon✨", color = Color.White, fontSize = 20.sp)
-        }
-    }
-}
+    val pulse by rememberInfiniteTransition(label = "icon").animateFloat(
+        1f, 1.06f,
+        infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "pulse"
+    )
+    Col
