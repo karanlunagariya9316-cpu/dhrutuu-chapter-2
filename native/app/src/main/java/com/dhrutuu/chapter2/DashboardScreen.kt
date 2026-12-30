@@ -1,12 +1,8 @@
 package com.dhrutuu.chapter2
 
 import android.graphics.BitmapFactory
-import android.graphics.Bitmap
-import android.graphics.Matrix
 import android.media.MediaPlayer
 import android.content.Context
-import android.media.ExifInterface
-import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -336,44 +332,6 @@ private fun MemoryPhotos(onBack: () -> Unit) {
     val current = media.getOrNull(index)
 
     Column(Modifier.fillMaxSize().boxBackdrop()) {
-        Column(
-            Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(
-                Modifier.clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.14f))
-                    .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("✦", color = Color(0xFFFFD2E2), fontSize = 13.sp)
-                Spacer(Modifier.width(7.dp))
-                Text(
-                    "A LITTLE TIME CAPSULE",
-                    color = Color.White.copy(alpha = 0.88f),
-                    fontSize = 10.sp,
-                    letterSpacing = 1.5.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.width(7.dp))
-                Text("✦", color = Color(0xFFFFD2E2), fontSize = 13.sp)
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Over 1 year of Memories",
-                color = Color.White,
-                fontSize = 23.sp,
-                lineHeight = 28.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "Little moments, kept close forever",
-                color = Color.White.copy(alpha = 0.72f),
-                fontSize = 12.sp
-            )
-        }
-
         if (media.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -393,7 +351,7 @@ private fun MemoryPhotos(onBack: () -> Unit) {
                     MemorySidePreview(
                         context = context,
                         media = previous,
-                        modifier = Modifier.align(Alignment.CenterStart).width(62.dp).fillMaxHeight(0.62f)
+                        modifier = Modifier.align(Alignment.CenterStart).width(62.dp).height(210.dp)
                             .offset(x = (-28).dp).graphicsLayer {
                                 rotationZ = 5f
                                 alpha = 0.72f
@@ -404,7 +362,7 @@ private fun MemoryPhotos(onBack: () -> Unit) {
                     MemorySidePreview(
                         context = context,
                         media = next,
-                        modifier = Modifier.align(Alignment.CenterEnd).width(62.dp).fillMaxHeight(0.62f)
+                        modifier = Modifier.align(Alignment.CenterEnd).width(62.dp).height(210.dp)
                             .offset(x = 28.dp).graphicsLayer {
                                 rotationZ = -5f
                                 alpha = 0.72f
@@ -413,7 +371,7 @@ private fun MemoryPhotos(onBack: () -> Unit) {
                 }
 
                 Box(
-                    Modifier.align(Alignment.Center).fillMaxWidth(0.82f).fillMaxHeight(0.90f)
+                    Modifier.align(Alignment.Center).fillMaxWidth(0.82f).fillMaxHeight(0.82f)
                         .graphicsLayer {
                             translationX = dragX
                             translationY = dragY
@@ -423,7 +381,6 @@ private fun MemoryPhotos(onBack: () -> Unit) {
                         }
                         .clip(RoundedCornerShape(24.dp))
                         .background(Color.White.copy(alpha = 0.10f))
-                        .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(24.dp))
                         .pointerInput(index, media.size) {
                             detectDragGestures(
                                 onDrag = { _, amount ->
@@ -453,13 +410,17 @@ private fun MemoryPhotos(onBack: () -> Unit) {
                             AssetMemoryVideo(item.path, Modifier.fillMaxSize())
                         } else {
                             val bitmap = remember(item?.path) {
-                                item?.path?.let {
-                                    runCatching { decodeMemoryBitmap(context, it, 2)?.asImageBitmap() }
-                                        .getOrNull()
+                                item?.path?.let { assetPath ->
+                                    runCatching {
+                                        val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+                                        context.assets.open(assetPath).use {
+                                            BitmapFactory.decodeStream(it, null, options)
+                                        }?.asImageBitmap()
+                                    }.getOrNull()
                                 }
                             }
                             if (bitmap != null) {
-                                Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                             } else {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Text("Unable to load photo",
@@ -484,76 +445,17 @@ private fun MemoryPhotos(onBack: () -> Unit) {
                     )
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 12.dp)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        if (current?.isVideo == true) "A moving memory" else "A favorite moment",
-                        color = Color.White.copy(alpha = 0.78f),
-                        fontSize = 12.sp
-                    )
-                    Text(
-                        "${(index + 1).toString().padStart(2, '0')}  /  ${media.size}",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                Box(
-                    Modifier.fillMaxWidth().height(3.dp).clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.20f))
-                ) {
-                    Box(
-                        Modifier.fillMaxWidth((index + 1f) / media.size).fillMaxHeight()
-                            .background(Color(0xFFFFC2D4))
-                    )
-                }
-            }
+            Text(
+                "${index + 1} / ${media.size}",
+                color = Color.White.copy(alpha = 0.8f),
+                fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp)
+            )
         }
     }
 }
 
 private data class MemoryMedia(val path: String, val isVideo: Boolean)
-
-private fun decodeMemoryBitmap(context: Context, path: String, sampleSize: Int): Bitmap? {
-    val bitmap = context.assets.open(path).use { input ->
-        BitmapFactory.decodeStream(
-            input,
-            null,
-            BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        )
-    } ?: return null
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return bitmap
-
-    val orientation = runCatching {
-        context.assets.open(path).use { ExifInterface(it).getAttributeInt(
-            ExifInterface.TAG_ORIENTATION,
-            ExifInterface.ORIENTATION_NORMAL
-        ) }
-    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
-    val transform = Matrix()
-    when (orientation) {
-        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> transform.postScale(-1f, 1f)
-        ExifInterface.ORIENTATION_ROTATE_180 -> transform.postRotate(180f)
-        ExifInterface.ORIENTATION_FLIP_VERTICAL -> transform.postScale(1f, -1f)
-        ExifInterface.ORIENTATION_TRANSPOSE -> {
-            transform.postRotate(90f)
-            transform.postScale(-1f, 1f)
-        }
-        ExifInterface.ORIENTATION_ROTATE_90 -> transform.postRotate(90f)
-        ExifInterface.ORIENTATION_TRANSVERSE -> {
-            transform.postRotate(270f)
-            transform.postScale(-1f, 1f)
-        }
-        ExifInterface.ORIENTATION_ROTATE_270 -> transform.postRotate(270f)
-        else -> return bitmap
-    }
-    return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, transform, true)
-}
 
 @Composable
 private fun AssetMemoryVideo(path: String, modifier: Modifier = Modifier) {
@@ -652,7 +554,6 @@ private class AssetVideoSurface(
                 )
             }
             candidate.setDisplay(holder)
-            candidate.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
             candidate.isLooping = true
             candidate.setOnPreparedListener {
                 prepared = true
@@ -695,8 +596,12 @@ private fun MemorySidePreview(
     modifier: Modifier
 ) {
     val bitmap = remember(media.path) {
-        if (media.isVideo) null else
-            runCatching { decodeMemoryBitmap(context, media.path, 4)?.asImageBitmap() }.getOrNull()
+        if (media.isVideo) null else runCatching {
+            val options = BitmapFactory.Options().apply { inSampleSize = 4 }
+            context.assets.open(media.path).use {
+                BitmapFactory.decodeStream(it, null, options)
+            }?.asImageBitmap()
+        }.getOrNull()
     }
 
     Box(
