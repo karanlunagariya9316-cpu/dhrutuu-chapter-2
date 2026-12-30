@@ -2,7 +2,10 @@ package com.dhrutuu.chapter2
 
 import android.graphics.BitmapFactory
 import android.media.MediaPlayer
+import android.net.Uri
 import android.view.HapticFeedbackConstants
+import android.widget.MediaController
+import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
@@ -15,7 +18,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -44,8 +49,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.delay
@@ -119,7 +126,7 @@ fun DashboardScreen() {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Crossfade(open, label = "page") { page ->
                     if (page == 0) Home(photo, cover) { open = it }
-                    else if (page == 1) BoxOne(photo)
+                    else if (page == 1) BoxOne(photo) { open = 0 }
                     else DetailPage(sections[page - 1]) { open = 0 }
                 }
             }
@@ -151,14 +158,14 @@ fun DashboardScreen() {
 }
 
 @Composable
-private fun BoxOne(photo: ImageBitmap?) {
+private fun BoxOne(photo: ImageBitmap?, onBack: () -> Unit) {
     var play by remember { mutableStateOf(false) }
     var photos by remember { mutableStateOf(false) }
     BoxOneSong(play)
     if (!photos) {
         Gramophone(photo, onPlay = { play = true }, onDone = { photos = true })
     } else {
-        MemoryPhotos()
+        MemoryPhotos(onBack = onBack)
     }
 }
 
@@ -287,55 +294,195 @@ private fun RecordPlayer(photo: ImageBitmap?, appear: Float, arm: Float) {
 }
 
 @Composable
-private fun MemoryPhotos() {
+private fun MemoryPhotos(onBack: () -> Unit) {
     val context = LocalContext.current
-    val names = remember {
-        context.assets.list("assets/box1/photos").orEmpty()
+    val media = remember {
+        val photoNames = context.assets.list("assets/box1/photos").orEmpty()
             .filter {
                 val ext = it.substringAfterLast('.', "").lowercase()
-                ext == "jpg" || ext == "jpeg"
+                ext in setOf("jpg", "jpeg", "png", "webp")
             }
-            .sorted()
+            .map { MemoryMedia("assets/box1/photos/$it", false) }
+        val videoNames = context.assets.list("assets/box1/videos").orEmpty()
+            .filter {
+                val ext = it.substringAfterLast('.', "").lowercase()
+                ext in setOf("mp4", "3gp", "webm")
+            }
+            .map { MemoryMedia("assets/box1/videos/$it", true) }
+        (photoNames + videoNames).sortedBy { it.path.lowercase() }
     }
     var index by remember { mutableIntStateOf(0) }
-    val current = names.getOrNull(index)
-    val bitmap = remember(current) {
-        current?.let { name ->
-            runCatching {
-                val options = BitmapFactory.Options().apply { inSampleSize = 2 }
-                context.assets.open("assets/box1/photos/$name").use {
-                    BitmapFactory.decodeStream(it, null, options)
-                }?.asImageBitmap()
-            }.getOrNull()
-        }
-    }
+    var dragX by remember { mutableFloatStateOf(0f) }
+    var dragY by remember { mutableFloatStateOf(0f) }
+    val current = media.getOrNull(index)
 
     Column(Modifier.fillMaxSize().boxBackdrop()) {
-        if (names.isEmpty() || bitmap == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Photos will come here", color = Color.White.copy(alpha = 0.75f), fontSize = 16.sp)
+        if (media.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Filled.Favorite, null,
+                        tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(56.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text("Photos will come here",
+                        color = Color.White.copy(alpha = 0.75f), fontSize = 16.sp)
+                }
             }
         } else {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                val previous = media.getOrNull(index - 1)
+                val next = media.getOrNull(index + 1)
+
+                if (previous != null) {
+                    MemorySidePreview(
+                        context = context,
+                        media = previous,
+                        modifier = Modifier.align(Alignment.CenterStart).width(62.dp).height(210.dp)
+                            .offset(x = (-28).dp).graphicsLayer {
+                                rotationZ = 5f
+                                alpha = 0.72f
+                            }.clickable { index-- }
+                    )
+                }
+                if (next != null) {
+                    MemorySidePreview(
+                        context = context,
+                        media = next,
+                        modifier = Modifier.align(Alignment.CenterEnd).width(62.dp).height(210.dp)
+                            .offset(x = 28.dp).graphicsLayer {
+                                rotationZ = -5f
+                                alpha = 0.72f
+                            }.clickable { index++ }
+                    )
+                }
+
+                Box(
+                    Modifier.align(Alignment.Center).fillMaxWidth(0.82f).fillMaxHeight(0.82f)
+                        .graphicsLayer {
+                            translationX = dragX
+                            translationY = dragY
+                            rotationZ = (dragX / 28f).coerceIn(-8f, 8f)
+                            scaleX = (1f - dragY.coerceAtLeast(0f).div(1600f)).coerceAtLeast(0.92f)
+                            scaleY = (1f - dragY.coerceAtLeast(0f).div(1600f)).coerceAtLeast(0.92f)
+                        }
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .pointerInput(index, media.size) {
+                            detectDragGestures(
+                                onDrag = { _, amount ->
+                                    dragX += amount.x
+                                    dragY += amount.y
+                                },
+                                onDragEnd = {
+                                    if (dragY > 150f) {
+                                        onBack()
+                                    } else if (dragX < -90f && index < media.lastIndex) {
+                                        index++
+                                    } else if (dragX > 90f && index > 0) {
+                                        index--
+                                    }
+                                    dragX = 0f
+                                    dragY = 0f
+                                },
+                                onDragCancel = {
+                                    dragX = 0f
+                                    dragY = 0f
+                                }
+                            )
+                        }
+                ) {
+                    Crossfade(current?.path, label = "memory") { path ->
+                        if (current?.isVideo == true && path != null) {
+                            AndroidView(
+                                modifier = Modifier.fillMaxSize(),
+                                factory = { androidContext ->
+                                    VideoView(androidContext).apply {
+                                        setMediaController(MediaController(androidContext))
+                                        setVideoURI(Uri.parse("file:///android_asset/$path"))
+                                        setOnPreparedListener { player ->
+                                            player.isLooping = true
+                                            start()
+                                        }
+                                    }
+                                }
+                            )
+                        } else {
+                            val bitmap = remember(path) {
+                                path?.let { assetPath ->
+                                    runCatching {
+                                        val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+                                        context.assets.open(assetPath).use {
+                                            BitmapFactory.decodeStream(it, null, options)
+                                        }?.asImageBitmap()
+                                    }.getOrNull()
+                                }
+                            }
+                            if (bitmap != null) {
+                                Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                            } else {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Unable to load photo",
+                                        color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Row(Modifier.fillMaxSize()) {
                     Box(
-                        Modifier.weight(1f).fillMaxHeight().clickable {
+                        Modifier.weight(0.18f).fillMaxHeight().clickable {
                             if (index > 0) index--
                         }
                     )
+                    Spacer(Modifier.weight(0.64f).fillMaxHeight())
                     Box(
-                        Modifier.weight(1f).fillMaxHeight().clickable {
-                            if (index < names.lastIndex) index++
+                        Modifier.weight(0.18f).fillMaxHeight().clickable {
+                            if (index < media.lastIndex) index++
                         }
                     )
                 }
             }
             Text(
-                "${index + 1} / ${names.size}",
-                color = Color.White.copy(alpha = 0.7f),
+                "${index + 1} / ${media.size}",
+                color = Color.White.copy(alpha = 0.8f),
                 fontSize = 13.sp,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp)
+            )
+        }
+    }
+}
+
+private data class MemoryMedia(val path: String, val isVideo: Boolean)
+
+@Composable
+private fun MemorySidePreview(
+    context: android.content.Context,
+    media: MemoryMedia,
+    modifier: Modifier
+) {
+    val bitmap = remember(media.path) {
+        if (media.isVideo) null else runCatching {
+            val options = BitmapFactory.Options().apply { inSampleSize = 4 }
+            context.assets.open(media.path).use {
+                BitmapFactory.decodeStream(it, null, options)
+            }?.asImageBitmap()
+        }.getOrNull()
+    }
+
+    Box(
+        modifier.clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF6E1B3D))
+            .border(1.dp, Color.White.copy(alpha = 0.42f), RoundedCornerShape(18.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (bitmap != null) {
+            Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else {
+            Icon(
+                if (media.isVideo) Icons.Filled.PlayArrow else Icons.Filled.Favorite,
+                null,
+                tint = Color.White,
+                modifier = Modifier.size(32.dp)
             )
         }
     }
