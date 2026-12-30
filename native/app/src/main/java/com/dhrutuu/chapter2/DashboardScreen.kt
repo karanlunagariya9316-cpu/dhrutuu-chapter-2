@@ -2,10 +2,10 @@ package com.dhrutuu.chapter2
 
 import android.graphics.BitmapFactory
 import android.media.MediaPlayer
-import android.content.Context
+import android.net.Uri
 import android.view.HapticFeedbackConstants
-import android.view.SurfaceHolder
-import android.view.SurfaceView
+import android.widget.MediaController
+import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import java.io.IOException
 import kotlinx.coroutines.delay
 
 private val Dark = Color(0xFF240514)
@@ -310,21 +309,7 @@ private fun MemoryPhotos(onBack: () -> Unit) {
                 ext in setOf("mp4", "3gp", "webm")
             }
             .map { MemoryMedia("assets/box1/videos/$it", true) }
-        val photos = photoNames.sortedBy { it.path }.toMutableList()
-        val videos = videoNames.sortedBy { it.path }
-        buildList {
-            var photoIndex = 0
-            videos.forEachIndexed { videoIndex, video ->
-                val photosBeforeVideo = ((videoIndex + 1) * photos.size) / videos.size
-                while (photoIndex < photosBeforeVideo) {
-                    add(photos[photoIndex++])
-                }
-                add(video)
-            }
-            while (photoIndex < photos.size) {
-                add(photos[photoIndex++])
-            }
-        }
+        (photoNames + videoNames).sortedBy { it.path.lowercase() }
     }
     var index by remember { mutableIntStateOf(0) }
     var dragX by remember { mutableFloatStateOf(0f) }
@@ -405,12 +390,24 @@ private fun MemoryPhotos(onBack: () -> Unit) {
                             )
                         }
                 ) {
-                    Crossfade(current, label = "memory") { item ->
-                        if (item?.isVideo == true) {
-                            AssetMemoryVideo(item.path, Modifier.fillMaxSize())
+                    Crossfade(current?.path, label = "memory") { path ->
+                        if (current?.isVideo == true && path != null) {
+                            AndroidView(
+                                modifier = Modifier.fillMaxSize(),
+                                factory = { androidContext ->
+                                    VideoView(androidContext).apply {
+                                        setMediaController(MediaController(androidContext))
+                                        setVideoURI(Uri.parse("file:///android_asset/$path"))
+                                        setOnPreparedListener { player ->
+                                            player.isLooping = true
+                                            start()
+                                        }
+                                    }
+                                }
+                            )
                         } else {
-                            val bitmap = remember(item?.path) {
-                                item?.path?.let { assetPath ->
+                            val bitmap = remember(path) {
+                                path?.let { assetPath ->
                                     runCatching {
                                         val options = BitmapFactory.Options().apply { inSampleSize = 2 }
                                         context.assets.open(assetPath).use {
@@ -456,138 +453,6 @@ private fun MemoryPhotos(onBack: () -> Unit) {
 }
 
 private data class MemoryMedia(val path: String, val isVideo: Boolean)
-
-@Composable
-private fun AssetMemoryVideo(path: String, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val owner = LocalLifecycleOwner.current
-    var playbackFailed by remember(path) { mutableStateOf(false) }
-    val videoView = remember(context, path) {
-        AssetVideoSurface(context) { playbackFailed = true }.apply { setAsset(path) }
-    }
-
-    DisposableEffect(videoView, owner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_STOP -> videoView.pausePlayback()
-                Lifecycle.Event.ON_START -> videoView.resumePlayback()
-                else -> Unit
-            }
-        }
-        owner.lifecycle.addObserver(observer)
-        onDispose {
-            owner.lifecycle.removeObserver(observer)
-            videoView.release()
-        }
-    }
-
-    Box(modifier.background(Color.Black)) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { videoView },
-            update = { it.setAsset(path) }
-        )
-        if (playbackFailed) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Unable to play this video", color = Color.White, fontSize = 14.sp)
-            }
-        }
-    }
-}
-
-private class AssetVideoSurface(
-    context: Context,
-    private val onPlaybackError: () -> Unit
-) : SurfaceView(context), SurfaceHolder.Callback {
-    private var assetPath: String? = null
-    private var player: MediaPlayer? = null
-    private var prepared = false
-    private var shouldPlay = true
-
-    init {
-        holder.addCallback(this)
-    }
-
-    fun setAsset(path: String) {
-        if (assetPath == path) return
-        assetPath = path
-        releasePlayer()
-        preparePlayer()
-    }
-
-    override fun surfaceCreated(holder: SurfaceHolder) {
-        preparePlayer()
-    }
-
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
-
-    override fun surfaceDestroyed(holder: SurfaceHolder) {
-        releasePlayer()
-    }
-
-    fun pausePlayback() {
-        shouldPlay = false
-        player?.let { if (it.isPlaying) it.pause() }
-    }
-
-    fun resumePlayback() {
-        shouldPlay = true
-        player?.let { if (prepared && !it.isPlaying) it.start() }
-    }
-
-    fun release() {
-        holder.removeCallback(this)
-        releasePlayer()
-    }
-
-    private fun preparePlayer() {
-        val path = assetPath ?: return
-        if (!holder.surface.isValid || player != null) return
-
-        val candidate = MediaPlayer()
-        try {
-            context.assets.openFd(path).use { descriptor ->
-                candidate.setDataSource(
-                    descriptor.fileDescriptor,
-                    descriptor.startOffset,
-                    descriptor.length
-                )
-            }
-            candidate.setDisplay(holder)
-            candidate.isLooping = true
-            candidate.setOnPreparedListener {
-                prepared = true
-                if (shouldPlay) it.start()
-            }
-            candidate.setOnErrorListener { _, _, _ ->
-                prepared = false
-                onPlaybackError()
-                true
-            }
-            player = candidate
-            candidate.prepareAsync()
-        } catch (error: IOException) {
-            candidate.release()
-            onPlaybackError()
-        } catch (error: IllegalArgumentException) {
-            candidate.release()
-            onPlaybackError()
-        } catch (error: IllegalStateException) {
-            candidate.release()
-            onPlaybackError()
-        } catch (error: SecurityException) {
-            candidate.release()
-            onPlaybackError()
-        }
-    }
-
-    private fun releasePlayer() {
-        val activePlayer = player ?: return
-        player = null
-        prepared = false
-        activePlayer.release()
-    }
-}
 
 @Composable
 private fun MemorySidePreview(
