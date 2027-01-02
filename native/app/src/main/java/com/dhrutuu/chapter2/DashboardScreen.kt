@@ -1,4 +1,3 @@
-@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.dhrutuu.chapter2
 
 import android.graphics.BitmapFactory
@@ -313,9 +312,10 @@ private fun RecordPlayer(photo: ImageBitmap?, appear: Float, arm: Float) {
             drawCircle(Color(0xFFE0457B), 7f, tip)
         }
     }
-}
+} // FIX (GitHub log Line 429): Ensure this closes RecordPlayer before MemoryPhotos
+
 @Composable
-private fun MemoryPhotos() {
+private fun MemoryPhotos() { // FIX (GitHub log Line 431): Must start at column 1, NOT inside RecordPlayer
     val context = LocalContext.current
     val names = remember {
         context.assets.list("assets/box1/photos").orEmpty()
@@ -329,7 +329,7 @@ private fun MemoryPhotos() {
     var finger by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    Column(Modifier.fillMaxSize().boxBackdrop()) {
+    Column(Modifier.fillMaxSize().boxBackdrop()) { // FIX (GitHub log Line 544/560): Outer Column keeps ColumnScope for AnimatedVisibility
         Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -379,7 +379,7 @@ private fun MemoryPhotos() {
             val link = remember {
                 object : NestedScrollConnection {
                     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                        if (source == NestedScrollSource.Drag) finger = true
+                        if (source == NestedScrollSource.UserInput) finger = true
                         return Offset.Zero
                     }
                 }
@@ -427,198 +427,91 @@ private fun MemoryPhotos() {
                 color = Color.White,
                 fontSize = 13.sp,
                 modifier = Modifier
-@Composable
-private fun MemoryPhotos() {
-    val context = LocalContext.current
-    val names = remember {
-        context.assets.list("assets/box1/photos").orEmpty()
-            .filter {
-                val ext = it.substringAfterLast('.', "").lowercase()
-                ext == "jpg" || ext == "jpeg"
-            }
-            .sorted()
-    }
-    var showArrows by rememberSaveable { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    Box(Modifier.fillMaxSize().boxBackdrop()) {
-        Box(
-            Modifier.align(Alignment.Center).size(460.dp).background(
-                Brush.radialGradient(listOf(Color(0x66C45A78), Color.Transparent)),
-                CircleShape
+                    .align(Alignment.CenterHorizontally)
+                    .padding(bottom = 8.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .clickable { strip = !strip }
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             )
-        )
-        Column(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.width(18.dp).height(1.dp).background(
-                            Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFFFD6C2)))
-                        )
-                    )
-                    Text(
-                        "  ONE YEAR OF US  ✦",
-                        color = Color(0xFFFFD6C2),
-                        fontSize = 11.sp,
-                        letterSpacing = 1.4.sp,
-                        fontWeight = FontWeight.Medium
-                    )
+            AnimatedVisibility(
+                strip,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                LaunchedEffect(stripState) {
+                    snapshotFlow { pager.currentPage }.collect { page ->
+                        if (!fingerNow.value) stripState.animateScrollToItem(page)
+                    }
                 }
-                val shine by rememberInfiniteTransition(label = "title").animateFloat(
-                    0f, 1f,
-                    infiniteRepeatable(tween(2800, easing = LinearEasing), RepeatMode.Reverse),
-                    label = "shine"
-                )
-                Text(
-                    "Memories",
-                    style = TextStyle(
-                        brush = Brush.linearGradient(
-                            listOf(Color(0xFFFFF1E4), Color(0xFFFFC2B3), Color(0xFFFFF6EE)),
-                            start = Offset(shine * 420f, 0f),
-                            end = Offset(shine * 420f + 180f, 40f)
-                        ),
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-            }
-            if (names.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Photos will come here", color = Color.White.copy(alpha = 0.75f), fontSize = 16.sp)
+                LaunchedEffect(stripState) {
+                    snapshotFlow { stripState.isScrollInProgress }.collect { moving ->
+                        if (!moving) finger = false
+                    }
                 }
-            } else {
-                val pager = rememberPagerState { names.size }
-                LaunchedEffect(pager.currentPage) {
-                    if (pager.currentPage > 0) showArrows = true
+                LaunchedEffect(stripState) {
+                    snapshotFlow {
+                        val info = stripState.layoutInfo
+                        val mid = (info.viewportStartOffset + info.viewportEndOffset) / 2
+                        info.visibleItemsInfo.minByOrNull {
+                            kotlin.math.abs((it.offset + it.size / 2) - mid)
+                        }?.index
+                    }.collect { index ->
+                        if (fingerNow.value && index != null && index != pager.currentPage) {
+                            pager.scrollToPage(index)
+                        }
+                    }
                 }
-                BoxWithConstraints(
-                    Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
-                    contentAlignment = Alignment.Center
+                LazyRow(
+                    state = stripState,
+                    modifier = Modifier.fillMaxWidth().height(96.dp).padding(bottom = 12.dp).nestedScroll(link),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val cardH = if (maxHeight < 430.dp) maxHeight else 430.dp
-                    HorizontalPager(
-                        state = pager,
-                        contentPadding = PaddingValues(horizontal = maxWidth * 0.11f),
-                        pageSpacing = 14.dp,
-                        beyondBoundsPageCount = 1,
-                        modifier = Modifier.fillMaxWidth().height(cardH)
-                    ) { page ->
-                        val name = names[page]
-                        val bitmap = remember(name) {
+                    items(names.size, key = { names[it] }) { i ->
+                        val selected = i == pager.currentPage
+                        val thumb = remember(names[i]) {
                             runCatching {
-                                val options = BitmapFactory.Options().apply { inSampleSize = 2 }
-                                context.assets.open("assets/box1/photos/$name").use {
+                                val options = BitmapFactory.Options().apply {
+                                    inSampleSize = 8
+                                    inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                                }
+                                context.assets.open("assets/box1/photos/${names[i]}").use {
                                     BitmapFactory.decodeStream(it, null, options)
                                 }?.asImageBitmap()
                             }.getOrNull()
                         }
-                        val away = ((pager.currentPage - page) + pager.currentPageOffsetFraction)
-                            .absoluteValue.coerceIn(0f, 1f)
                         Box(
-                            Modifier.fillMaxSize().graphicsLayer {
-                                val scale = 1f - 0.06f * away
-                                scaleX = scale
-                                scaleY = scale
-                                alpha = 1f - 0.35f * away
-                            }
-                                .clip(RoundedCornerShape(32.dp))
-                                .background(Color.White.copy(alpha = 0.10f))
+                            Modifier
+                                .size(68.dp)
+                                .graphicsLayer {
+                                    val s = if (selected) 1.08f else 0.92f
+                                    scaleX = s
+                                    scaleY = s
+                                    alpha = if (selected) 1f else 0.7f
+                                }
+                                .clip(RoundedCornerShape(12.dp))
                                 .border(
-                                    1.dp,
-                                    Brush.linearGradient(
-                                        listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f))
-                                    ),
-                                    RoundedCornerShape(32.dp)
+                                    if (selected) 2.dp else 0.dp,
+                                    Color(0xFFFFC2D4),
+                                    RoundedCornerShape(12.dp)
                                 )
-                                .padding(8.dp)
+                                .clickable { scope.launch { pager.animateScrollToPage(i) } }
                         ) {
-                            if (bitmap != null) {
-                                Image(
-                                    bitmap, null,
-                                    Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)),
-                                    contentScale = ContentScale.Crop
-                                )
+                            if (thumb != null) {
+                                Image(thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                             }
                         }
-                    }
-                    AnimatedVisibility(
-                        showArrows && pager.currentPage > 0,
-                        Modifier.align(Alignment.CenterStart).padding(start = 8.dp),
-                        enter = fadeIn(),
-                        exit = fadeOut()
-                    ) {
-                        Box(
-                            Modifier.size(36.dp).clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.35f))
-                                .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
-                                .clickable { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Filled.ArrowBack, null, tint = Color.White)
-                        }
-                    }
-                    AnimatedVisibility(
-                        showArrows && pager.currentPage < names.lastIndex,
-                        Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
-                        enter = fadeIn(),
-                        exit = fadeOut()
-                    ) {
-                        Box(
-                            Modifier.size(36.dp).clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.35f))
-                                .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
-                                .clickable {
-                                    scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Filled.ArrowBack, null,
-                                Modifier.graphicsLayer { rotationZ = 180f },
-                                tint = Color.White
-                            )
-                        }
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 16.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    repeat(3) { dot ->
-                        Box(
-                            Modifier.padding(horizontal = 3.dp)
-                                .size(if (dot == 2) 7.dp else 5.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = if (dot == 2) 0.9f else 0.28f))
-                        )
-                    }
-                    Text(
-                        "${pager.currentPage + 1} of ${names.size}",
-                        color = Color(0xFFFFE8DC),
-                        fontSize = 13.sp,
-                        modifier = Modifier
-                            .padding(horizontal = 8.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color.White.copy(alpha = 0.10f))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
-                    )
-                    repeat(3) { dot ->
-                        Box(
-                            Modifier.padding(horizontal = 3.dp)
-                                .size(if (dot == 0) 7.dp else 5.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = if (dot == 0) 0.9f else 0.28f))
-                        )
                     }
                 }
             }
         }
     }
-}
+} // FIX (GitHub log Line 619): Closes MemoryPhotos properly before Home
+
 @Composable
-private fun Home(photo: ImageBitmap?, cover: ImageBitmap?, onOpen: (Int) -> Unit) {
+private fun Home(photo: ImageBitmap?, cover: ImageBitmap?, onOpen: (Int) -> Unit) { // FIX (GitHub log Line 621): Now top-level, private is valid
     val card = cover
     Box(Modifier.fillMaxSize()) {
         HomeGlow()
@@ -682,10 +575,10 @@ private fun Home(photo: ImageBitmap?, cover: ImageBitmap?, onOpen: (Int) -> Unit
             }
         }
     }
-}
+} // FIX (GitHub log Line 685): Closes Home properly before HomeGlow
 
 @Composable
-private fun HomeGlow() {
+private fun HomeGlow() { // FIX (GitHub log Line 688): Top-level function
     val shift by rememberInfiniteTransition(label = "glow").animateFloat(
         0f, 1f,
         infiniteRepeatable(tween(8000, easing = LinearEasing), RepeatMode.Reverse),
@@ -716,10 +609,10 @@ private fun HomeGlow() {
                 )
         )
     }
-}
+} // FIX (GitHub log Line 719): Closes HomeGlow properly before Avatar
 
 @Composable
-private fun Avatar(photo: ImageBitmap?) {
+private fun Avatar(photo: ImageBitmap?) { // FIX (GitHub log Line 722): Top-level function
     val spin by rememberInfiniteTransition(label = "ring").animateFloat(
         0f, 360f,
         infiniteRepeatable(tween(12000, easing = LinearEasing)),
@@ -745,10 +638,10 @@ private fun Avatar(photo: ImageBitmap?) {
             )
         }
     }
-}
+} // FIX (GitHub log Line 748): Closes Avatar properly before Rise
 
 @Composable
-private fun Rise(modifier: Modifier = Modifier, delayMs: Int, content: @Composable () -> Unit) {
+private fun Rise(modifier: Modifier = Modifier, delayMs: Int, content: @Composable () -> Unit) { // FIX (GitHub log Line 751): Top-level function with default param
     val shown = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         delay(delayMs.toLong())
@@ -760,10 +653,10 @@ private fun Rise(modifier: Modifier = Modifier, delayMs: Int, content: @Composab
             translationY = (1f - shown.value) * 18f * density
         }
     ) { content() }
-}
+} // FIX (GitHub log Line 763): Closes Rise properly before AppCard
 
 @Composable
-private fun AppCard(section: Section, modifier: Modifier, onClick: () -> Unit) {
+private fun AppCard(section: Section, modifier: Modifier, onClick: () -> Unit) { // FIX (GitHub log Line 766): Top-level function
     val pulse by rememberInfiniteTransition(label = "icon").animateFloat(
         1f, 1.06f,
         infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
@@ -788,10 +681,10 @@ private fun AppCard(section: Section, modifier: Modifier, onClick: () -> Unit) {
         Text(section.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Text(section.subtitle, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
     }
-}
+} // FIX (GitHub log Line 791): Closes AppCard properly before DetailPage
 
 @Composable
-private fun DetailPage(section: Section, onBack: () -> Unit) {
+private fun DetailPage(section: Section, onBack: () -> Unit) { // FIX (GitHub log Line 794): Top-level function
     Column(Modifier.fillMaxSize().background(Dark)) {
         Row(
             Modifier.fillMaxWidth().padding(8.dp),
@@ -818,4 +711,4 @@ private fun DetailPage(section: Section, onBack: () -> Unit) {
             Text("coming soon✨", color = Color.White, fontSize = 20.sp)
         }
     }
-}
+} // FIX (GitHub log Line 821): Final closing brace of file
