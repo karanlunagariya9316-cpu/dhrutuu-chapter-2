@@ -4,7 +4,12 @@ import android.graphics.BitmapFactory
 import android.media.MediaPlayer
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -19,6 +24,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,13 +55,18 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
 private val Dark = Color(0xFF240514)
@@ -113,7 +127,16 @@ fun DashboardScreen() {
     val cover = remember {
         runCatching {
             val options = BitmapFactory.Options().apply { inSampleSize = 2 }
-            context.assets.open("assets/box1cover.jpg").use {
+            context.assets.open("assets/box1.jpg").use {
+                BitmapFactory.decodeStream(it, null, options)
+            }?.asImageBitmap()
+        }.getOrNull()
+    }
+
+    val icon = remember {
+        runCatching {
+            val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+            context.assets.open("assets/icon.jpg").use {
                 BitmapFactory.decodeStream(it, null, options)
             }?.asImageBitmap()
         }.getOrNull()
@@ -123,7 +146,7 @@ fun DashboardScreen() {
         Column(Modifier.fillMaxSize().background(Dark)) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Crossfade(open, label = "page") { page ->
-                    if (page == 0) Home(photo, cover) { open = it }
+                    if (page == 0) Home(icon, cover) { open = it }
                     else if (page == 1) BoxOne(photo)
                     else DetailPage(sections[page - 1]) { open = 0 }
                 }
@@ -290,7 +313,6 @@ private fun RecordPlayer(photo: ImageBitmap?, appear: Float, arm: Float) {
         }
     }
 }
-
 @Composable
 private fun MemoryPhotos() {
     val context = LocalContext.current
@@ -302,21 +324,47 @@ private fun MemoryPhotos() {
             }
             .sorted()
     }
+    var strip by remember { mutableStateOf(false) }
+    var finger by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize().boxBackdrop()) {
-        Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 26.dp)) {
-            Text(
-                "OVER 1 YEAR",
-                color = Color(0xFFFFC2D4),
-                fontSize = 12.sp,
-                letterSpacing = 3.sp,
-                fontWeight = FontWeight.Medium
+        Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.width(22.dp).height(1.dp).background(
+                        Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFFFC2D4)))
+                    )
+                )
+                Text(
+                    "  ONE YEAR OF US  ",
+                    color = Color(0xFFFFC2D4),
+                    fontSize = 11.sp,
+                    letterSpacing = 1.5.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Box(
+                    Modifier.width(22.dp).height(1.dp).background(
+                        Brush.horizontalGradient(listOf(Color(0xFFFFC2D4), Color.Transparent))
+                    )
+                )
+            }
+            val shine by rememberInfiniteTransition(label = "title").animateFloat(
+                0f, 1f,
+                infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Reverse),
+                label = "shine"
             )
             Text(
                 "Memories",
-                color = Color.White,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Bold
+                style = TextStyle(
+                    brush = Brush.linearGradient(
+                        listOf(Color.White, Color(0xFFFFD6E4), Color.White),
+                        start = Offset(shine * 480f, 0f),
+                        end = Offset(shine * 480f + 200f, 50f)
+                    ),
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.Bold
+                )
             )
         }
         if (names.isEmpty()) {
@@ -325,15 +373,24 @@ private fun MemoryPhotos() {
             }
         } else {
             val pager = rememberPagerState { names.size }
-            BoxWithConstraints(
-                Modifier.weight(1f).fillMaxWidth().padding(top = 18.dp, bottom = 8.dp)
-            ) {
+            val stripState = rememberLazyListState()
+            val fingerNow = rememberUpdatedState(finger)
+            val link = remember {
+                object : NestedScrollConnection {
+                    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                        if (source == NestedScrollSource.UserInput) finger = true
+                        return Offset.Zero
+                    }
+                }
+            }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val cardH = if (maxHeight < 400.dp) maxHeight else 400.dp
                 HorizontalPager(
                     state = pager,
                     contentPadding = PaddingValues(horizontal = maxWidth * 0.12f),
-                    pageSpacing = 14.dp,
+                    pageSpacing = 12.dp,
                     beyondBoundsPageCount = 1,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxWidth().height(cardH)
                 ) { page ->
                     val name = names[page]
                     val bitmap = remember(name) {
@@ -345,42 +402,116 @@ private fun MemoryPhotos() {
                         }.getOrNull()
                     }
                     val away = ((pager.currentPage - page) + pager.currentPageOffsetFraction)
-                        .absoluteValue
-                        .coerceIn(0f, 1f)
+                        .absoluteValue.coerceIn(0f, 1f)
                     Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .fillMaxHeight()
-                            .graphicsLayer {
-                                val scale = 1f - 0.08f * away
-                                scaleX = scale
-                                scaleY = scale
-                                alpha = 1f - 0.28f * away
-                            }
-                            .clip(RoundedCornerShape(26.dp))
+                        Modifier.fillMaxSize().graphicsLayer {
+                            val scale = 1f - 0.08f * away
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 1f - 0.28f * away
+                        }
+                            .clip(RoundedCornerShape(24.dp))
                             .background(Color(0xFF2A0A18))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(26.dp)),
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(24.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         if (bitmap != null) {
-                            Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            Image(bitmap, null, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit)
                         }
                     }
                 }
             }
             Text(
                 "${pager.currentPage + 1}  /  ${names.size}",
-                color = Color.White.copy(alpha = 0.7f),
+                color = Color.White,
                 fontSize = 13.sp,
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp)
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(bottom = 8.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .clickable { strip = !strip }
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             )
+            AnimatedVisibility(
+                strip,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                LaunchedEffect(stripState) {
+                    snapshotFlow { pager.currentPage }.collect { page ->
+                        if (!fingerNow.value) stripState.animateScrollToItem(page)
+                    }
+                }
+                LaunchedEffect(stripState) {
+                    snapshotFlow { stripState.isScrollInProgress }.collect { moving ->
+                        if (!moving) finger = false
+                    }
+                }
+                LaunchedEffect(stripState) {
+                    snapshotFlow {
+                        val info = stripState.layoutInfo
+                        val mid = (info.viewportStartOffset + info.viewportEndOffset) / 2
+                        info.visibleItemsInfo.minByOrNull {
+                            kotlin.math.abs((it.offset + it.size / 2) - mid)
+                        }?.index
+                    }.collect { index ->
+                        if (fingerNow.value && index != null && index != pager.currentPage) {
+                            pager.scrollToPage(index)
+                        }
+                    }
+                }
+                LazyRow(
+                    state = stripState,
+                    modifier = Modifier.fillMaxWidth().height(96.dp).padding(bottom = 12.dp).nestedScroll(link),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items(names.size, key = { names[it] }) { i ->
+                        val selected = i == pager.currentPage
+                        val thumb = remember(names[i]) {
+                            runCatching {
+                                val options = BitmapFactory.Options().apply {
+                                    inSampleSize = 8
+                                    inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                                }
+                                context.assets.open("assets/box1/photos/${names[i]}").use {
+                                    BitmapFactory.decodeStream(it, null, options)
+                                }?.asImageBitmap()
+                            }.getOrNull()
+                        }
+                        Box(
+                            Modifier
+                                .size(68.dp)
+                                .graphicsLayer {
+                                    val s = if (selected) 1.08f else 0.92f
+                                    scaleX = s
+                                    scaleY = s
+                                    alpha = if (selected) 1f else 0.7f
+                                }
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(
+                                    if (selected) 2.dp else 0.dp,
+                                    Color(0xFFFFC2D4),
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .clickable { scope.launch { pager.animateScrollToPage(i) } }
+                        ) {
+                            if (thumb != null) {
+                                Image(thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun Home(photo: ImageBitmap?, cover: ImageBitmap?, onOpen: (Int) -> Unit) {
-    val card = cover ?: photo
+    val card = cover
     Box(Modifier.fillMaxSize()) {
         HomeGlow()
         Column(
