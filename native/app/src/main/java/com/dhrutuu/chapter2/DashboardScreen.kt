@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.dhrutuu.chapter2
 
 import android.graphics.BitmapFactory
@@ -378,7 +379,7 @@ private fun MemoryPhotos() {
             val link = remember {
                 object : NestedScrollConnection {
                     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                        if (source == NestedScrollSource.UserInput) finger = true
+                        if (source == NestedScrollSource.Drag) finger = true
                         return Offset.Zero
                     }
                 }
